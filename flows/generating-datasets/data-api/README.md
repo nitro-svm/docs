@@ -1,6 +1,6 @@
 # Data API
 
-The Data API serves the [prebuilt](../prebuilt-datasets.md) and [custom](../custom-datasets.md) datasets over HTTP, filtered and paged on the server. It also serves views derived from them, such as depth bars, swap counts and aggregator fidelity histograms.
+The Data API serves the [prebuilt](../prebuilt-datasets.md) and [custom](../custom-datasets.md) datasets over HTTP, filtered and paged on the server. It also serves views derived from them, such as depth bars, swap counts, and aggregator fidelity histograms.
 
 ### Access
 
@@ -9,7 +9,7 @@ Every request is a `GET` authenticated with the same API key as the simulator, s
 <table><thead><tr><th width="170.87890625"></th><th>URL</th></tr></thead><tbody><tr><td>Base URL</td><td><pre><code>https://api.termina.technology/v1
 </code></pre></td></tr></tbody></table>
 
-Each API key has a monthly data limit in GB, counted as the compressed size of the responses it receives and reset at the start of each UTC month. Requesting `zstd` or `gzip` in `Accept-Encoding` keeps usage down (Python's `requests` sends `gzip` by default), and the discovery endpoints don't count toward the limit.
+Each API key has a monthly data limit in GB, counted as the compressed size of the responses it receives and reset at the start of each UTC month. Requesting `zstd` or `gzip` in `Accept-Encoding` keeps usage down, and the discovery endpoints don't count toward the limit.
 
 <details>
 
@@ -45,9 +45,9 @@ def fetch(path, params):
         params["after"] = page["next"]
 
 
-fills = pd.DataFrame(fetch("estimated-fills", {
+fills = pd.DataFrame(fetch("depth", {
     "market": "SOL-USDC",
-    "venue": "HumidiFi",
+    "venue": "BisonFi",
     "start": "2026-12-01T00:00:00Z",
     "end": "2026-12-01T01:00:00Z",
 }))
@@ -60,11 +60,11 @@ print(fills.head())
 
 Three endpoints describe what can be queried. They take no window and answer in a single page of rows.
 
-| Endpoint            | Returns                                                                                                                                                     |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /v1/markets`   | Each market's `id` (e.g. `SOL-USDC`), its `base` and `quote` tokens (`symbol`, `mint`, `decimals`), and the USD sizes of its onchain (`depth_sizes_usd`) and aggregator (`router_sizes_usd`) depth ladders. |
-| `GET /v1/venues`    | Each venue's `label` (e.g. `HumidiFi`) and `program` address.                                                                                               |
-| `GET /v1/coverage`  | The slot ranges each endpoint holds, per market and venue.                                                                                                  |
+| Endpoint           | Returns                                                                                                                                                                                                     |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/markets`  | Each market's `id` (e.g. `SOL-USDC`), its `base` and `quote` tokens (`symbol`, `mint`, `decimals`), and the USD sizes of its onchain (`depth_sizes_usd`) and aggregator (`router_sizes_usd`) depth ladders. |
+| `GET /v1/venues`   | Each venue's `label` and `program` address.                                                                                                                                                                 |
+| `GET /v1/coverage` | The slot ranges each endpoint holds, per market and venue.                                                                                                                                                  |
 
 <details>
 
@@ -72,16 +72,16 @@ Three endpoints describe what can be queried. They take no window and answer in 
 
 All parameters are optional: `resource` (an endpoint path without `/v1/`, e.g. `depth/bars`), `market` (a market or prediction market underlying), `start_date` and `end_date` (`YYYY-MM-DD`). Each row is one contiguous slot range; a gap splits a range into two rows.
 
-| Field                      | Note                                                                                       |
-| -------------------------- | ------------------------------------------------------------------------------------------ |
-| resource                   | e.g. `estimated-fills`                                                                     |
-| market                     | null for a resource that holds every market                                                |
-| venue                      | null when the resource isn't split by venue                                                |
-| version                    | dataset version                                                                            |
-| inputs                     | for derived resources, the datasets (and versions) they're built from                      |
-| start\_slot / end\_slot    | inclusive                                                                                  |
-| start / end                | block times of `start_slot` and `end_slot`, null when unknown                              |
-| first\_date / last\_date   | UTC dates the range spans                                                                  |
+| Field                    | Note                                                                  |
+| ------------------------ | --------------------------------------------------------------------- |
+| resource                 | e.g. `estimated-fills`                                                |
+| market                   | null for a resource that holds every market                           |
+| venue                    | null when the resource isn't split by venue                           |
+| version                  | dataset version                                                       |
+| inputs                   | for derived resources, the datasets (and versions) they're built from |
+| start\_slot / end\_slot  | inclusive                                                             |
+| start / end              | block times of `start_slot` and `end_slot`, null when unknown         |
+| first\_date / last\_date | UTC dates the range spans                                             |
 
 </details>
 
@@ -153,16 +153,16 @@ The discovery endpoints and `/v1/predict/markets` answer in rows instead: `{"row
 
 Responses are gzip- or zstd-compressed when the request's `Accept-Encoding` allows it. Errors return a JSON body of `{"error": <code>, "message": <text>}`, and unknown query parameters are rejected rather than ignored.
 
-| Status | Code                        | Meaning                                                                                  |
-| ------ | --------------------------- | ---------------------------------------------------------------------------------------- |
-| 400    | `bad_request`               | the query doesn't parse; `message` names the field                                       |
-| 400    | `over_cap`, `memory`        | the query reads too much data; narrow the window or add filters                          |
-| 401    | `unauthorized`              | missing API key                                                                          |
-| 403    | `forbidden`                 | the API key doesn't have Data API access, or has reached its monthly limit               |
-| 429    | `key_busy`                  | too many concurrent queries for this API key                                             |
-| 503    | `busy`                      | the service is at capacity                                                               |
-| 504    | `timeout`                   | the query ran too long                                                                   |
-| 502    | `unavailable`               | the data changed mid-query; safe to retry                                                |
+| Status | Code                 | Meaning                                                                    |
+| ------ | -------------------- | -------------------------------------------------------------------------- |
+| 400    | `bad_request`        | the query doesn't parse; `message` names the field                         |
+| 400    | `over_cap`, `memory` | the query reads too much data; narrow the window or add filters            |
+| 401    | `unauthorized`       | missing API key                                                            |
+| 403    | `forbidden`          | the API key doesn't have Data API access, or has reached its monthly limit |
+| 429    | `key_busy`           | too many concurrent queries for this API key                               |
+| 503    | `busy`               | the service is at capacity                                                 |
+| 504    | `timeout`            | the query ran too long                                                     |
+| 502    | `unavailable`        | the data changed mid-query; safe to retry                                  |
 
 429 and 503 responses may include a `Retry-After` header in seconds. A 403 for the monthly limit includes one set to the start of the next month.
 
