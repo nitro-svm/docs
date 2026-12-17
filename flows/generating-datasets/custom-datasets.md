@@ -47,7 +47,7 @@ status: 9c30e2a3-9145-4d35-917d-03a7c709d076 (onchain, 447458502-447458702) comp
 {% step %}
 ### Access the Dataset
 
-Once the job completes, the dataset is available on S3 using the same [credentials flow](prebuilt-datasets.md#access) as the prebuilt datasets. Custom datasets are scoped to the requesting API key and aren't available to other users. They can also be queried through the [Data API](data-api/README.md) by passing `scope=own`.
+Once the job completes, query the dataset through the [Data API](data-api/README.md) with `scope=own`. Custom datasets are scoped to the requesting API key and aren't available to other users.
 {% endstep %}
 {% endstepper %}
 

@@ -1,6 +1,6 @@
 # Data API
 
-The Data API serves the same datasets as the [Parquet files](../prebuilt-datasets.md) over HTTP, filtered and paged on the server, so a query for one market and time window doesn't require downloading whole partitions. It also serves views derived from those datasets, such as depth bars, swap counts and aggregator fidelity histograms.
+The Data API serves the [prebuilt](../prebuilt-datasets.md) and [custom](../custom-datasets.md) datasets over HTTP, filtered and paged on the server. It also serves views derived from them, such as depth bars, swap counts and aggregator fidelity histograms.
 
 ### Access
 
@@ -8,6 +8,8 @@ Every request is a `GET` authenticated with the same API key as the simulator, s
 
 <table><thead><tr><th width="170.87890625"></th><th>URL</th></tr></thead><tbody><tr><td>Base URL</td><td><pre><code>https://api.termina.technology/v1
 </code></pre></td></tr></tbody></table>
+
+Each API key has a monthly data limit in GB, counted as the compressed size of the responses it receives and reset at the start of each UTC month. Requesting `zstd` or `gzip` in `Accept-Encoding` keeps usage down (Python's `requests` sends `gzip` by default), and the discovery endpoints don't count toward the limit.
 
 <details>
 
@@ -137,7 +139,7 @@ The discovery endpoints and `/v1/predict/markets` answer in rows instead: `{"row
 
 <summary>Values</summary>
 
-* **Token amounts** are decimal strings in whole tokens (e.g. `"12.5"` SOL), unlike the Parquet files, which use base units.
+* **Token amounts** are decimal strings in whole tokens (e.g. `"12.5"` SOL), not base units.
 * **Prices** (quote tokens per base token) and **basis points** are JSON numbers, rounded to 15 significant digits.
 * **USD sizes** are whole dollars. A `size_usd` filter snaps to the nearest size in the market's ladder from `/v1/markets`.
 * **Times** are RFC 3339 strings in rows and integer Unix seconds in columnar pages (milliseconds on `/v1/estimated-fills/hops`).
@@ -156,13 +158,13 @@ Responses are gzip- or zstd-compressed when the request's `Accept-Encoding` allo
 | 400    | `bad_request`               | the query doesn't parse; `message` names the field                                       |
 | 400    | `over_cap`, `memory`        | the query reads too much data; narrow the window or add filters                          |
 | 401    | `unauthorized`              | missing API key                                                                          |
-| 403    | `forbidden`                 | the API key doesn't have Data API access                                                 |
+| 403    | `forbidden`                 | the API key doesn't have Data API access, or has reached its monthly limit               |
 | 429    | `key_busy`                  | too many concurrent queries for this API key                                             |
 | 503    | `busy`                      | the service is at capacity                                                               |
 | 504    | `timeout`                   | the query ran too long                                                                   |
 | 502    | `unavailable`               | the data changed mid-query; safe to retry                                                |
 
-429 and 503 responses may include a `Retry-After` header in seconds.
+429 and 503 responses may include a `Retry-After` header in seconds. A 403 for the monthly limit includes one set to the start of the next month.
 
 </details>
 
