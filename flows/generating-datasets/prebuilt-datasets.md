@@ -52,6 +52,10 @@ Token amounts are shown in their base units (e.g. SOL is 9 decimals, BTC is 8, U
 
 Datasets are hosted on S3 as Parquet files. Request credentials from the authentication URL below, then access the bucket directly, as shown in the example code.
 
+{% hint style="info" %}
+To query a single market or time window without downloading whole partitions, use the [Data API](data-api/README.md), which serves the same datasets over HTTP.
+{% endhint %}
+
 <table><thead><tr><th width="170.87890625"></th><th>URL</th></tr></thead><tbody><tr><td>Dataset Authentication</td><td><pre><code>https://simulator.termina.technology/datasets/credentials
 </code></pre></td></tr><tr><td>S3 Bucket</td><td><pre><code>s3://data.termina.technology
 </code></pre></td></tr></tbody></table>
