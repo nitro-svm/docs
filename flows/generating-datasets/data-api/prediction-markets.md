@@ -6,7 +6,7 @@ Kalshi and World prediction market data over HTTP. World markets trade onchain o
 
 | Data         | What it shows                                                             | Kalshi | World | Endpoint                 |
 | ------------ | ------------------------------------------------------------------------- | ------ | ----- | ------------------------ |
-| Markets      | the markets, with their status and results                                | yes    | yes   | `/v1/predict/markets`    |
+| Markets      | the markets and results (Kalshi also has status)                           | yes    | yes   | `/v1/predict/markets`    |
 | Combos       | combos (parlays) and the markets inside them                              | yes    | no    | `/v1/predict/combos`     |
 | Trades       | price, size, side and time of each trade                                  | yes    | no    | `/v1/predict/trades`     |
 | Book updates | order book changes, not full snapshots                                    | yes    | no    | `/v1/predict/books`      |
@@ -17,7 +17,7 @@ Kalshi and World prediction market data over HTTP. World markets trade onchain o
 
 ## How much data there is <a href="#whats-available" id="whats-available"></a>
 
-`/v1/coverage?resource=predict/trades` (or `predict/books`, `predict/rfqs`, `predict/combos`, `predict/depth`, `predict/depth/bars`) shows which dates have data.
+For Kalshi, `/v1/coverage?resource=predict/trades` (or `predict/books`, `predict/rfqs`, `predict/combos`, `predict/depth`, `predict/depth/bars`) shows which dates have data.
 
 * Keep the rows with `venue` equal to `kalshi` and read `first_date` and `last_date`. Ignore their other range fields.
 * For trades, book updates, depth and depth bars there is one row per family, and the family is in the `market` field.
@@ -30,7 +30,7 @@ For World, `/v1/coverage?resource=predict/markets` lists the underlyings that ar
 
 * **Book updates are changes only.** A full book can't be rebuilt from them, so use Depth for prices.
 * **Kalshi depth is calculated from the full order book, without fees.** New rows appear only when the book changes. If a `standard` market's book empties completely, older rows can show orders that are gone.
-* **Market `status` may lag.** It is not live.
+* **Kalshi market `status` may lag.** It is not live.
 * **`missing` is always empty** on Kalshi's combos, trades, books, RFQ, depth and depth bars endpoints, and on World depth bars. An empty result does not prove that nothing happened.
 
 ## Get the data
@@ -124,7 +124,7 @@ A Kalshi market is a yes-or-no question about an event. A YES contract pays $1 i
 * **Sides are on the YES scale:** trades use `yes_side` (`buy` or `sell`), and book updates use `side` (`bid` or `ask`). Depth is different: each row is for one `token` (`yes` or `no`) and `side` (`buy` or `sell`), priced in that token.
 * If a query fails with status 400 or 504, add `print(resp.text)` before `resp.raise_for_status()` in `fetch` to see the error code. For `over_cap`, query fewer days and, on markets, trades, book updates, depth and depth bars, pass `family`. A window shorter than a day doesn't help, because the limit counts whole UTC days. For `timeout`, ask for a shorter window. Depth bars can also return `over_cap` when a fixed `step` makes too many bars: use `step=auto`, a wider `step` or a shorter window, or pass `family`, `token`, `side` and `rung` (passing `market` does not help with this limit).
 
-### Fields
+### Fields <a href="#fields" id="fields"></a>
 
 <details>
 
@@ -414,7 +414,7 @@ One series per market, maker, token, side and rung.
 
 `GET /v1/predict/depth/bars?venue=world`, with the same filters as World depth, and optional `step` and `max_points`
 
-World depth aggregated into time buckets, with the same series and the same bar fields as in Depth Bars under [Kalshi's What's available](#whats-available). The narrowest `step` is `1m`. `requested_in` is in outcome tokens on a sell, and there are no partial fills. Bars are built after the depth they come from, so a recent window can have none yet. `missing` is always empty here, so an empty result does not prove that nothing happened.
+World depth aggregated into time buckets, with the same series and the same bar fields as in Depth Bars under [Kalshi's Fields](#fields). The narrowest `step` is `1m`. `requested_in` is in outcome tokens on a sell, and there are no partial fills. Bars are built after the depth they come from, so a recent window can have none yet. `missing` is always empty here, so an empty result does not prove that nothing happened.
 
 </details>
 
