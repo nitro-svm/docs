@@ -1,36 +1,85 @@
 # Prediction Markets
 
-The Data API serves prediction market data for two venues, Kalshi and World. They are queried differently, so follow the section for your venue.
+Kalshi and World prediction market data over HTTP. World markets trade onchain on Solana.
 
-| Endpoint                     | Kalshi | World |
-| ---------------------------- | ------ | ----- |
-| `/v1/predict/markets`        | yes    | yes   |
-| `/v1/predict/combos`         | yes    | no    |
-| `/v1/predict/trades`         | yes    | no    |
-| `/v1/predict/books`          | yes    | no    |
-| `/v1/predict/rfqs`           | yes    | no    |
-| `/v1/predict/orders`         | no     | yes   |
-| `/v1/predict/depth`          | yes    | yes   |
-| `/v1/predict/depth/bars`     | yes    | yes   |
+## What data is available
 
-## Kalshi
+| Data         | What it shows                                                             | Kalshi | World | Endpoint                 |
+| ------------ | ------------------------------------------------------------------------- | ------ | ----- | ------------------------ |
+| Markets      | the markets, with their status and results                                | yes    | yes   | `/v1/predict/markets`    |
+| Combos       | combos (parlays) and the markets inside them                              | yes    | no    | `/v1/predict/combos`     |
+| Trades       | price, size, side and time of each trade                                  | yes    | no    | `/v1/predict/trades`     |
+| Book updates | order book changes, not full snapshots                                    | yes    | no    | `/v1/predict/books`      |
+| RFQs         | requests for quotes being created and deleted, not the quotes             | yes    | no    | `/v1/predict/rfqs`       |
+| Orders       | onchain orders, with each maker's quote                                   | no     | yes   | `/v1/predict/orders`     |
+| Depth        | average price for trading a given amount                                  | yes    | yes   | `/v1/predict/depth`      |
+| Depth bars   | depth by time interval                                                    | yes    | yes   | `/v1/predict/depth/bars` |
 
-A Kalshi market is a yes-or-no question about an event. A YES contract pays $1 if the answer is yes. The **YES price** is the price of that contract in dollars, from 0 to 1. A market is named by its Kalshi ticker, passed as `market`.
+## How much data there is <a href="#whats-available" id="whats-available"></a>
 
-### Words used here
+`/v1/coverage?resource=predict/trades` (or `predict/books`, `predict/rfqs`, `predict/combos`, `predict/depth`, `predict/depth/bars`) shows which dates have data.
 
-* **Order book:** the buy and sell orders waiting in a market. An order waiting there is **resting**.
-* **Combo:** one market built from several others, called its **legs** (like a parlay).
-* **RFQ (request for quote):** a trader asking others to name a price for a given size.
-* **Family:** `standard` (ordinary markets), `combo` (tickers starting `KXMVE`) or `cover` (Kalshi's on-demand hedging contracts, such as on rainfall; tickers starting `KXRFQ`).
+* Keep the rows with `venue` equal to `kalshi` and read `first_date` and `last_date`. Ignore their other range fields.
+* For trades, book updates, depth and depth bars there is one row per family, and the family is in the `market` field.
+* A listed date can be only partly filled, and the two dates don't show gaps in between.
+* Coverage does not list Kalshi markets for `predict/markets`, and its `market` filter does not accept a ticker.
 
-### Getting started with Kalshi
+For World, `/v1/coverage?resource=predict/markets` lists the underlyings that are available.
+
+## Accuracy and limits
+
+* **Book updates are changes only.** A full book can't be rebuilt from them, so use Depth for prices.
+* **Kalshi depth is calculated from the full order book, without fees.** New rows appear only when the book changes. If a `standard` market's book empties completely, older rows can show orders that are gone.
+* **Market `status` may lag.** It is not live.
+* **`missing` is always empty** on Kalshi's combos, trades, books, RFQ, depth and depth bars endpoints, and on World depth bars. An empty result does not prove that nothing happened.
+
+## Get the data
+
+**With an AI assistant:** use the menu at the top of this page to copy it as Markdown or open it in ChatGPT or Claude, then say what data you want.
+
+**With code:**
 
 1. **Get an API key.** Sign in at [dashboard.termina.technology](https://dashboard.termina.technology/login) and create a key. Keys created there have Data API access. Every request sends the key in the `X-API-Key` header (see [Access](README.md#access)).
 2. **Install the libraries:** `pip install pandas requests`
-3. **Run the example.** From [`example_query.py`](README.md#access), copy everything above the line starting `fills =`, set your key, and add the code below. It prints the first trades and book changes of one market.
+3. **Run the example.** Set your key and run it. It prints the first trades and book changes of one Kalshi market.
+
+<details>
+
+<summary>Python example</summary>
 
 ```python
+import pandas as pd
+import requests
+
+API_KEY = ""
+BASE_URL = "https://api.termina.technology/v1"
+
+
+def rows(page):
+    """Turn a page into one dict per row."""
+    if "rows" in page:
+        yield from page["rows"]
+        return
+    for series in page["series"]:
+        keys = {k: v for k, v in series.items() if not isinstance(v, list)}
+        columns = {k: v for k, v in series.items() if isinstance(v, list)}
+        for i in range(len(next(iter(columns.values())))):
+            yield {**page["query"], **keys, **{k: v[i] for k, v in columns.items()}}
+
+
+def fetch(path, params):
+    """Follow `next` until the last page."""
+    params = dict(params)
+    while True:
+        resp = requests.get(f"{BASE_URL}/{path}", headers={"X-API-Key": API_KEY}, params=params)
+        resp.raise_for_status()
+        page = resp.json()
+        yield from rows(page)
+        if "next" not in page:
+            return
+        params["after"] = page["next"]
+
+
 # A Bitcoin price market, over five minutes. Swap in your own ticker and window.
 query = {
     "venue": "kalshi",
@@ -57,9 +106,15 @@ else:
     print(books[["event_time_ns", "event_kind", "side", "price", "size"]].head())
 ```
 
+</details>
+
 To find other tickers, use `/v1/predict/markets` (see Markets below). An active market can have thousands of book updates a minute, so start with a short window.
 
-### Kalshi basics
+## Kalshi <a href="#kalshi" id="kalshi"></a>
+
+A Kalshi market is a yes-or-no question about an event. A YES contract pays $1 if the answer is yes. The **YES price** is the price of that contract in dollars, from 0 to 1. A market is named by its Kalshi ticker, passed as `market`.
+
+### Kalshi basics <a href="#kalshi-basics" id="kalshi-basics"></a>
 
 * **Always pass `venue=kalshi`.**
 * **Windows are times only:** `start` (inclusive) and `end` (exclusive), both required, in RFC 3339 whole seconds. Slot windows are refused.
@@ -67,17 +122,9 @@ To find other tickers, use `/v1/predict/markets` (see Markets below). An active 
 * **Prices, sizes and dollar amounts are decimal strings** (e.g. `"0.36"`). Convert them before doing math.
 * **Timestamps differ by endpoint:** `event_time_ns` is Unix nanoseconds (trades, book updates, RFQs, depth), `created_ms` is milliseconds (combos), and `open` / `close` (markets) and `time` (depth bars) are seconds.
 * **Sides are on the YES scale:** trades use `yes_side` (`buy` or `sell`), and book updates use `side` (`bid` or `ask`). Depth is different: each row is for one `token` (`yes` or `no`) and `side` (`buy` or `sell`), priced in that token.
-* **`missing` is always empty** on the combos, trades, books, RFQ, depth and depth bars endpoints. An empty result does not prove that nothing happened.
 * If a query fails with status 400 or 504, add `print(resp.text)` before `resp.raise_for_status()` in `fetch` to see the error code. For `over_cap`, query fewer days and, on markets, trades, book updates, depth and depth bars, pass `family`. A window shorter than a day doesn't help, because the limit counts whole UTC days. For `timeout`, ask for a shorter window. Depth bars can also return `over_cap` when a fixed `step` makes too many bars: use `step=auto`, a wider `step` or a shorter window, or pass `family`, `token`, `side` and `rung` (passing `market` does not help with this limit).
 
-### What's available <a href="#whats-available" id="whats-available"></a>
-
-`/v1/coverage?resource=predict/trades` (or `predict/books`, `predict/rfqs`, `predict/combos`, `predict/depth`, `predict/depth/bars`) shows which dates have data.
-
-* Keep the rows with `venue` equal to `kalshi` and read `first_date` and `last_date`. Ignore their other range fields.
-* For trades, book updates, depth and depth bars there is one row per family, and the family is in the `market` field.
-* A listed date can be only partly filled, and the two dates don't show gaps in between.
-* Coverage does not list Kalshi markets for `predict/markets`, and its `market` filter does not accept a ticker.
+### Fields
 
 <details>
 
@@ -193,7 +240,7 @@ Apply rows in the order returned. Right around a reset, the order can be slightl
 
 What you would get, and at what average price, if you traded a given dollar amount against the resting orders. It is worked out from the full order book, best price first, without fees. It does not list individual price levels.
 
-`rung` picks the amount: rung `i` is 2^i dollars, from `0` ($1) to `20` ($1,048,576); any other number is rejected. For example, rung `6` is $64. On a buy that is the money you spend; on a sell it is the money you want to get back. Using `query` from [Getting started](#getting-started-with-kalshi):
+`rung` picks the amount: rung `i` is 2^i dollars, from `0` ($1) to `20` ($1,048,576); any other number is rejected. For example, rung `6` is $64. On a buy that is the money you spend; on a sell it is the money you want to get back. Using `query` from the [Python example](#get-the-data):
 
 ```python
 depth = pd.DataFrame(fetch("predict/depth", {**query, "family": "standard", "token": "yes", "side": "buy", "rung": 6}))
@@ -370,3 +417,10 @@ One series per market, maker, token, side and rung.
 World depth aggregated into time buckets, with the same series and the same bar fields as in Depth Bars under [Kalshi's What's available](#whats-available). The narrowest `step` is `1m`. `requested_in` is in outcome tokens on a sell, and there are no partial fills. Bars are built after the depth they come from, so a recent window can have none yet. `missing` is always empty here, so an empty result does not prove that nothing happened.
 
 </details>
+
+## Words used here
+
+* **Order book:** the buy and sell orders waiting in a market. An order waiting there is **resting**.
+* **Combo:** one market built from several others, called its **legs** (like a parlay).
+* **RFQ (request for quote):** a trader asking others to name a price for a given size.
+* **Family:** `standard` (ordinary markets), `combo` (tickers starting `KXMVE`) or `cover` (Kalshi's on-demand hedging contracts, such as on rainfall; tickers starting `KXRFQ`).
