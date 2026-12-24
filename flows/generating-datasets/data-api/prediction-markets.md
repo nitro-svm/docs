@@ -10,8 +10,8 @@ The Data API serves prediction market data for two venues, Kalshi and World. The
 | `/v1/predict/books`          | yes    | no    |
 | `/v1/predict/rfqs`           | yes    | no    |
 | `/v1/predict/orders`         | no     | yes   |
-| `/v1/predict/depth`          | yes    | no    |
-| `/v1/predict/depth/bars`     | yes    | no    |
+| `/v1/predict/depth`          | yes    | yes   |
+| `/v1/predict/depth/bars`     | yes    | yes   |
 
 ## Kalshi
 
@@ -225,7 +225,7 @@ One series per venue, family, market, liquidity source, token, side and rung. Ro
 
 <details>
 
-<summary>Depth Bars</summary>
+<summary>Depth Bars</summary> <a href="#kalshi-depth-bars" id="kalshi-depth-bars"></a>
 
 `GET /v1/predict/depth/bars`, with the same filters as Depth, and optional `step` and `max_points`
 
@@ -277,7 +277,7 @@ A **request for quote** (RFQ) is a trader asking others to price a given size. T
 
 ## World
 
-World markets trade onchain on Solana. World prediction market endpoints are keyed by `underlying` (e.g. `BTC-5m`) instead of `market`; `/v1/coverage?resource=predict/markets` lists the underlyings that are available. Each endpoint requires `underlying` and a [time window](README.md#conventions), and accepts `limit` and `after`.
+World markets trade onchain on Solana. World's markets and orders endpoints are keyed by `underlying` (e.g. `BTC-5m`); `/v1/coverage?resource=predict/markets` lists the underlyings that are available. Both require `underlying` and a [time window](README.md#conventions), and accept `limit` and `after`. Depth is different: it takes `venue=world` instead of `underlying`.
 
 The orders endpoint can be narrowed further with `market` (a market address from `/v1/predict/markets`) and `maker`, which can be repeated to select several makers.
 
@@ -331,5 +331,42 @@ Every order on the underlying, with which makers quoted and filled it. `maker` k
 | outcome                          | `filled`, `reverted`, `unattributed` (no listed market or no maker paid), or `unsimulatable` |
 | outcome\_reason, revert\_reason  |                                                                                       |
 | quotes                           | each candidate maker's quote: `maker`, `maker_name`, `out_amount`, `price`, `error`   |
+
+</details>
+
+<details>
+
+<summary>Depth</summary>
+
+`GET /v1/predict/depth?venue=world`, filtered by `market`, `liquidity_source`, `token`, `side` and `rung`, with a time window
+
+Each maker's quote at each rung of its ladder. Amounts and prices, here and in World depth bars, are decimal strings (e.g. `"0.36"`). You must pass `venue=world`, and it can't be combined with another venue: a request without `venue` leaves World out. `underlying` and `maker` are not accepted. To pick markets, take `market` addresses from `/v1/predict/markets`; to pick a maker, pass its address as `liquidity_source`.
+
+One series per market, maker, token, side and rung.
+
+| Field                                     | Note                                                                 |
+| ----------------------------------------- | -------------------------------------------------------------------- |
+| venue, family, market, liquidity\_source, token, side, rung | series key; `venue` is `world`, `family` is `standard`, `liquidity_source` is the maker's address |
+| event\_time\_ns                           | time of the block, in Unix nanoseconds                               |
+| venue\_seq                                | position onchain: slot × 1,048,576 + transaction index               |
+| trigger                                   | `event`: quoted after the maker's accounts for the market changed    |
+| fill\_status                              | `full`, `empty` (no output) or `error`                               |
+| requested\_in                             | the rung's amount: cash on a buy, **outcome tokens** on a sell       |
+| filled\_in                                | same as `requested_in` when `full`, otherwise `"0"`                  |
+| out                                       | outcome tokens on a buy, cash on a sell; null unless `full`          |
+| avg\_price                                | cash per outcome token; null unless `full`                           |
+| error                                     | why the quote failed; null unless `fill_status` is `error`           |
+
+`rung` goes from `0` to `12`, and rung `i` is 2^i (1 to 4,096): cash on a buy, outcome tokens on a sell. So World sell rungs can't be compared with Kalshi's, which are dollar amounts. Rungs `13` to `20` return nothing.
+
+</details>
+
+<details>
+
+<summary>Depth Bars</summary>
+
+`GET /v1/predict/depth/bars?venue=world`, with the same filters as World depth, and optional `step` and `max_points`
+
+World depth aggregated into time buckets, with the same series and the same [bar fields](#kalshi-depth-bars) as Kalshi. The narrowest `step` is `1m`. `requested_in` is in outcome tokens on a sell, and there are no partial fills. Bars are built after the depth they come from, so a recent window can have none yet. `missing` is always empty here, so an empty result does not prove that nothing happened.
 
 </details>
