@@ -225,7 +225,7 @@ One series per venue, family, market, liquidity source, token, side and rung. Ro
 
 <details>
 
-<summary>Depth Bars</summary> <a href="#kalshi-depth-bars" id="kalshi-depth-bars"></a>
+<summary>Depth Bars</summary>
 
 `GET /v1/predict/depth/bars`, with the same filters as Depth, and optional `step` and `max_points`
 
@@ -367,6 +367,6 @@ One series per market, maker, token, side and rung.
 
 `GET /v1/predict/depth/bars?venue=world`, with the same filters as World depth, and optional `step` and `max_points`
 
-World depth aggregated into time buckets, with the same series and the same [bar fields](#kalshi-depth-bars) as Kalshi. The narrowest `step` is `1m`. `requested_in` is in outcome tokens on a sell, and there are no partial fills. Bars are built after the depth they come from, so a recent window can have none yet. `missing` is always empty here, so an empty result does not prove that nothing happened.
+World depth aggregated into time buckets, with the same series and the same bar fields as in Depth Bars under [Kalshi's What's available](#whats-available). The narrowest `step` is `1m`. `requested_in` is in outcome tokens on a sell, and there are no partial fills. Bars are built after the depth they come from, so a recent window can have none yet. `missing` is always empty here, so an empty result does not prove that nothing happened.
 
 </details>
