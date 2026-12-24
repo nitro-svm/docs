@@ -10,8 +10,8 @@ The Data API serves prediction market data for two venues, Kalshi and World. The
 | `/v1/predict/books`          | yes    | no    |
 | `/v1/predict/rfqs`           | yes    | no    |
 | `/v1/predict/orders`         | no     | yes   |
-| `/v1/predict/depth`          | no     | yes   |
-| `/v1/predict/depth/bars`     | no     | yes   |
+| `/v1/predict/depth`          | yes    | no    |
+| `/v1/predict/depth/bars`     | yes    | no    |
 
 ## Kalshi
 
@@ -65,17 +65,17 @@ To find other tickers, use `/v1/predict/markets` (see Markets below). An active 
 * **Windows are times only:** `start` (inclusive) and `end` (exclusive), both required, in RFC 3339 whole seconds. Slot windows are refused.
 * **`limit` and `after`** page results as described in [Conventions](README.md#conventions).
 * **Prices, sizes and dollar amounts are decimal strings** (e.g. `"0.36"`). Convert them before doing math.
-* **Timestamps differ by endpoint:** `event_time_ns` is Unix nanoseconds (trades, book updates, RFQs), `created_ms` is milliseconds (combos), and `open` / `close` are seconds (markets).
-* **Sides are on the YES scale:** trades use `yes_side` (`buy` or `sell`), and book updates use `side` (`bid` or `ask`).
-* **`missing` is always empty** on the combos, trades, books and RFQ endpoints. An empty result does not prove that nothing happened.
-* If a query fails with status 400 or 504, add `print(resp.text)` before `resp.raise_for_status()` in `fetch` to see the error code. For `over_cap`, query fewer days and, on markets, trades and book updates, pass `family`. A window shorter than a day doesn't help, because the limit counts whole UTC days. For `timeout`, ask for a shorter window.
+* **Timestamps differ by endpoint:** `event_time_ns` is Unix nanoseconds (trades, book updates, RFQs, depth), `created_ms` is milliseconds (combos), and `open` / `close` (markets) and `time` (depth bars) are seconds.
+* **Sides are on the YES scale:** trades use `yes_side` (`buy` or `sell`), and book updates use `side` (`bid` or `ask`). Depth is different: each row is for one `token` (`yes` or `no`) and `side` (`buy` or `sell`), priced in that token.
+* **`missing` is always empty** on the combos, trades, books, RFQ, depth and depth bars endpoints. An empty result does not prove that nothing happened.
+* If a query fails with status 400 or 504, add `print(resp.text)` before `resp.raise_for_status()` in `fetch` to see the error code. For `over_cap`, query fewer days and, on markets, trades, book updates, depth and depth bars, pass `family`. A window shorter than a day doesn't help, because the limit counts whole UTC days. For `timeout`, ask for a shorter window. Depth bars can also return `over_cap` when a fixed `step` makes too many bars: use `step=auto`, a wider `step` or a shorter window, or pass `family`, `token`, `side` and `rung` (passing `market` does not help with this limit).
 
 ### What's available <a href="#whats-available" id="whats-available"></a>
 
-`/v1/coverage?resource=predict/trades` (or `predict/books`, `predict/rfqs`, `predict/combos`) shows which dates have data.
+`/v1/coverage?resource=predict/trades` (or `predict/books`, `predict/rfqs`, `predict/combos`, `predict/depth`, `predict/depth/bars`) shows which dates have data.
 
 * Keep the rows with `venue` equal to `kalshi` and read `first_date` and `last_date`. Ignore their other range fields.
-* For trades and book updates there is one row per family, and the family is in the `market` field.
+* For trades, book updates, depth and depth bars there is one row per family, and the family is in the `market` field.
 * A listed date can be only partly filled, and the two dates don't show gaps in between.
 * Coverage does not list Kalshi markets for `predict/markets`, and its `market` filter does not accept a ticker.
 
@@ -165,7 +165,7 @@ Kalshi's trades, one series per venue, family and market. The **taker** is the t
 
 `GET /v1/predict/books`, filtered by `family` and `market`
 
-**Changes** to each market's order book, one series per venue, family and market. It does not return book snapshots. Price levels that haven't changed since the last reset (or since `start`) are missing, so you can't rebuild the full book, and a best bid, best ask or depth computed from these rows may be wrong. Not every market with trades has book updates.
+**Changes** to each market's order book, one series per venue, family and market. It does not return book snapshots. Price levels that haven't changed since the last reset (or since `start`) are missing, so you can't rebuild the full book, and a best bid, best ask or depth computed from these rows may be wrong. For the price of trading a given dollar amount, use Depth below. Not every market with trades has book updates.
 
 Both sides are priced on the YES scale: a `bid` is an order to buy YES, and an `ask` is an order to buy NO, already shown at its YES price. Don't convert it again.
 
@@ -182,6 +182,68 @@ Apply rows in the order returned. Right around a reset, the order can be slightl
 | delta                 | signed change in contracts; null unless `level`. Already included in `size` |
 | venue\_seq            | Kalshi's book clock; not for detecting gaps (use `gap_start`); may be null                              |
 | ingest\_seq, row      | ordering numbers, only useful to break ties                             |
+
+</details>
+
+<details>
+
+<summary>Depth</summary>
+
+`GET /v1/predict/depth`, filtered by `venue`, `family`, `market`, `liquidity_source`, `token`, `side` and `rung`
+
+What you would get, and at what average price, if you traded a given dollar amount against the resting orders. It is worked out from the full order book, best price first, without fees. It does not list individual price levels.
+
+`rung` picks the amount: rung `i` is 2^i dollars, from `0` ($1) to `20` ($1,048,576); any other number is rejected. For example, rung `6` is $64. On a buy that is the money you spend; on a sell it is the money you want to get back. Using `query` from [Getting started](#getting-started-with-kalshi):
+
+```python
+depth = pd.DataFrame(fetch("predict/depth", {**query, "family": "standard", "token": "yes", "side": "buy", "rung": 6}))
+if depth.empty:
+    print("no depth rows in this window")
+else:
+    depth["avg_price"] = depth["avg_price"].astype(float)
+    print(depth[["event_time_ns", "fill_status", "out", "avg_price"]].head())
+```
+
+**Rows are not written every second.** New rows appear only when the book has changed, at most once a second per market. For the depth at a given moment, take the latest rows at or before it, and start your window early enough to include them. If a `standard` market's book empties completely, no new rows are written, so older rows can show orders that are gone.
+
+One series per venue, family, market, liquidity source, token, side and rung. Rows are ordered by series and then time, so a series can continue on the next page. Depth covers `standard` and `combo` markets that have book updates, so not every market with trades has depth.
+
+| Field                                     | Note                                                                 |
+| ----------------------------------------- | -------------------------------------------------------------------- |
+| venue, family, market, liquidity\_source, token, side, rung | series key; `liquidity_source` is `clob` (the order book) |
+| event\_time\_ns                           | a whole second; may not line up exactly with book update times       |
+| fill\_status                              | `full`, `partial` (the book ran out), `empty` (nothing to trade against) or `error` |
+| requested\_in                             | the rung's amount in dollars, on both buys and sells                 |
+| filled\_in                                | what you put in: dollars on a buy, **contracts** on a sell; `"0"` when `empty` or `error` |
+| out                                       | what you get: contracts on a buy, **dollars** on a sell; null when `empty` or `error` |
+| avg\_price                                | average price per contract of `token`, 0 to 1; null when `empty` or `error` |
+| error                                     | why `fill_status` is `error`, usually `gap_in_book` (the book is unknown); otherwise null |
+| venue\_seq                                | Kalshi's book clock; may be null                                     |
+| trigger                                   | always `grid`                                                        |
+
+</details>
+
+<details>
+
+<summary>Depth Bars</summary>
+
+`GET /v1/predict/depth/bars`, with the same filters as Depth, and optional `step` and `max_points`
+
+Depth aggregated into time buckets, with the same series as Depth. `step` and `max_points` work as on [depth bars](spot-markets.md#depth). Buckets without depth rows are left out, and nothing is carried forward.
+
+| Field                  | Note                                                                |
+| ---------------------- | ------------------------------------------------------------------- |
+| venue, family, market, liquidity\_source, token, side, rung | series key                  |
+| time                   | start of the bucket                                                 |
+| step                   | bucket width, such as `5m`; useful with `step=auto`                 |
+| samples                | depth rows in the bucket (not seconds)                              |
+| filled                 | rows with a price, whether `full` or `partial`                      |
+| requested\_in          | the rung's amount in dollars                                        |
+| out, price             | output and average price of the last priced row                     |
+| open\_price            | average price of the first priced row                               |
+| min\_price, max\_price | across priced rows                                                  |
+
+`out` and the prices are null when `filled` is 0. They can come from a `partial` fill, which covers less than `requested_in`, and bars don't say which rows were partial. Use Depth to check.
 
 </details>
 
@@ -217,7 +279,7 @@ A **request for quote** (RFQ) is a trader asking others to price a given size. T
 
 World markets trade onchain on Solana. World prediction market endpoints are keyed by `underlying` (e.g. `BTC-5m`) instead of `market`; `/v1/coverage?resource=predict/markets` lists the underlyings that are available. Each endpoint requires `underlying` and a [time window](README.md#conventions), and accepts `limit` and `after`.
 
-The orders and depth endpoints can be narrowed further with `market` (a market address from `/v1/predict/markets`) and `maker`, which can be repeated to select several makers.
+The orders endpoint can be narrowed further with `market` (a market address from `/v1/predict/markets`) and `maker`, which can be repeated to select several makers.
 
 <details>
 
@@ -269,45 +331,5 @@ Every order on the underlying, with which makers quoted and filled it. `maker` k
 | outcome                          | `filled`, `reverted`, `unattributed` (no listed market or no maker paid), or `unsimulatable` |
 | outcome\_reason, revert\_reason  |                                                                                       |
 | quotes                           | each candidate maker's quote: `maker`, `maker_name`, `out_amount`, `price`, `error`   |
-
-</details>
-
-<details>
-
-<summary>Depth</summary>
-
-`GET /v1/predict/depth`, filtered by `market`, `maker`, `token`, `side` and `rung`
-
-Each maker's quote at each rung of its ladder, one series per market, maker, token, side and rung.
-
-| Field                                     | Note                                                         |
-| ----------------------------------------- | ------------------------------------------------------------ |
-| market, maker, maker\_name, token, side, rung | series key; `maker_name` falls back to the address       |
-| time, slot                                |                                                              |
-| tx\_index                                 | last transaction of the batch that triggered the quote       |
-| trigger\_tx\_index                        | null when no transaction triggered it                        |
-| in\_amount                                | cash on a buy, outcome tokens on a sell                      |
-| out\_amount, price                        | null when the quote failed                                   |
-| error                                     |                                                              |
-
-</details>
-
-<details>
-
-<summary>Depth Bars</summary>
-
-`GET /v1/predict/depth/bars`, filtered by `market`, `maker`, `token`, `side` and `rung`, with optional `step` and `max_points`
-
-Maker depth aggregated into time buckets, one series per maker, token, side and rung. `step` and `max_points` work as on [depth bars](spot-markets.md#depth).
-
-| Field                                  | Note                                                    |
-| -------------------------------------- | ------------------------------------------------------- |
-| maker, maker\_name, token, side, rung  | series key                                              |
-| time                                   | start of the bucket                                     |
-| samples, filled                        | slots measured, and slots that priced this rung         |
-| in\_amount                             | the rung's ask at the last sample                       |
-| market, out\_amount, price             | from the last valid quote                               |
-| open\_price                            | from the first valid quote                              |
-| min\_price, max\_price                 | across valid quotes                                     |
 
 </details>

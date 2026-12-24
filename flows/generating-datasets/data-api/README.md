@@ -94,7 +94,7 @@ All parameters are optional: `resource` (an endpoint path without `/v1/`, e.g. `
 
 <summary>Windows</summary>
 
-Every data endpoint takes a window, either `start` and `end` (RFC 3339 in whole seconds, e.g. `2026-12-01T00:00:00Z`; `end` is exclusive) or `start_slot` and `end_slot` (both inclusive), but not both. `/v1/depth/bars`, `/v1/swaps/counts`, `/v1/predict/markets`, `/v1/predict/combos`, `/v1/predict/trades`, `/v1/predict/books`, `/v1/predict/rfqs` and `/v1/predict/depth/bars` accept only a time window.
+Every data endpoint takes a window, either `start` and `end` (RFC 3339 in whole seconds, e.g. `2026-12-01T00:00:00Z`; `end` is exclusive) or `start_slot` and `end_slot` (both inclusive), but not both. `/v1/depth/bars`, `/v1/swaps/counts`, `/v1/predict/markets`, `/v1/predict/combos`, `/v1/predict/trades`, `/v1/predict/books`, `/v1/predict/rfqs`, `/v1/predict/depth` and `/v1/predict/depth/bars` accept only a time window.
 
 `scope=shared` (the default) reads the prebuilt datasets; `scope=own` reads [custom datasets](../custom-datasets.md) generated with the same API key.
 
@@ -174,4 +174,4 @@ Responses are gzip- or zstd-compressed when the request's `Accept-Encoding` allo
 
 ### Endpoints
 
-<table data-view="cards"><thead><tr><th></th><th></th><th data-hidden data-card-target data-type="content-ref"></th></tr></thead><tbody><tr><td><strong>Spot Markets</strong></td><td>Estimated fills, hops, depth, depth bars, swap counts and aggregator fidelity.</td><td><a href="spot-markets.md">spot-markets.md</a></td></tr><tr><td><strong>Prediction Markets</strong></td><td>Kalshi markets, trades, book updates and RFQs; World markets, orders and maker depth.</td><td><a href="prediction-markets.md">prediction-markets.md</a></td></tr></tbody></table>
+<table data-view="cards"><thead><tr><th></th><th></th><th data-hidden data-card-target data-type="content-ref"></th></tr></thead><tbody><tr><td><strong>Spot Markets</strong></td><td>Estimated fills, hops, depth, depth bars, swap counts and aggregator fidelity.</td><td><a href="spot-markets.md">spot-markets.md</a></td></tr><tr><td><strong>Prediction Markets</strong></td><td>Kalshi markets, trades, book updates, RFQs and depth; World markets and orders.</td><td><a href="prediction-markets.md">prediction-markets.md</a></td></tr></tbody></table>
