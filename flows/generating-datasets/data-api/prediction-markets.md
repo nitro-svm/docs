@@ -4,16 +4,16 @@ Kalshi and World prediction market data over HTTP. World markets trade onchain o
 
 ## What data is available
 
-| Data         | What it shows                                                             | Kalshi | World | Endpoint                 |
-| ------------ | ------------------------------------------------------------------------- | ------ | ----- | ------------------------ |
-| Markets      | the markets and results (Kalshi also has status)                           | yes    | yes   | `/v1/predict/markets`    |
-| Combos       | combos (parlays) and the markets inside them                              | yes    | no    | `/v1/predict/combos`     |
-| Trades       | price, size, side and time of each trade                                  | yes    | no    | `/v1/predict/trades`     |
-| Book updates | order book changes, not full snapshots                                    | yes    | no    | `/v1/predict/books`      |
-| RFQs         | requests for quotes being created and deleted, not the quotes             | yes    | no    | `/v1/predict/rfqs`       |
-| Orders       | onchain orders, with each maker's quote                                   | no     | yes   | `/v1/predict/orders`     |
-| Depth        | average price for trading a given amount                                  | yes    | yes   | `/v1/predict/depth`      |
-| Depth bars   | depth by time interval                                                    | yes    | yes   | `/v1/predict/depth/bars` |
+| Data         | What it shows                                                             | Sources       | Endpoint                 |
+| ------------ | ------------------------------------------------------------------------- | ------------- | ------------------------ |
+| Markets      | the markets and results (Kalshi also has status)                          | Kalshi, World | `/v1/predict/markets`    |
+| Combos       | combos (parlays) and the markets inside them                              | Kalshi        | `/v1/predict/combos`     |
+| Trades       | price, size, side and time of each trade                                  | Kalshi        | `/v1/predict/trades`     |
+| Book updates | order book changes, not full snapshots                                    | Kalshi        | `/v1/predict/books`      |
+| RFQs         | requests for quotes being created and deleted, not the quotes             | Kalshi        | `/v1/predict/rfqs`       |
+| Orders       | onchain orders, with each maker's quote                                   | World         | `/v1/predict/orders`     |
+| Depth        | average price for trading a given amount                                  | Kalshi, World | `/v1/predict/depth`      |
+| Depth bars   | depth by time interval                                                    | Kalshi, World | `/v1/predict/depth/bars` |
 
 ## How much data there is <a href="#whats-available" id="whats-available"></a>
 
