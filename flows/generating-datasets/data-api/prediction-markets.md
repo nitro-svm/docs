@@ -17,6 +17,8 @@ Kalshi and World prediction market data over HTTP. World markets trade onchain o
 
 ## How much data there is <a href="#whats-available" id="whats-available"></a>
 
+See the current dates for each Kalshi and World dataset at [dashboard.termina.technology/availability](https://dashboard.termina.technology/availability). You can also query them.
+
 For Kalshi, `/v1/coverage?resource=predict/trades` (or `predict/books`, `predict/rfqs`, `predict/combos`, `predict/depth`, `predict/depth/bars`) shows which dates have data.
 
 * Keep the rows with `venue` equal to `kalshi` and read `first_date` and `last_date`. Ignore their other range fields.
