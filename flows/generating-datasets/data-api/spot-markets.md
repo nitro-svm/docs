@@ -1,5 +1,17 @@
 # Spot Markets
 
+### What data is available
+
+| Data                                      | What it shows                                                  | Endpoint                                 |
+| ----------------------------------------- | -------------------------------------------------------------- | ---------------------------------------- |
+| [Depth](#depth)                           | each venue's quote at each USD size, and in time buckets       | `/v1/depth`, `/v1/depth/bars`            |
+| [Execution](#execution)                   | what each venue would have filled, and swap counts             | `/v1/estimated-fills`, `/v1/estimated-fills/hops`, `/v1/swaps/counts` |
+| [Aggregator Fidelity](#aggregator-fidelity) | how Jupiter Metis' quotes compare with onchain depth         | `/v1/fidelity`, `/v1/fidelity/summary`   |
+
+`/v1/coverage` shows which slot ranges and dates each endpoint holds (see [Coverage](README.md#discovery)).
+
+### How to query
+
 Every endpoint below requires `market` and a [window](./#conventions); it optionally accepts `scope`, `limit`, and `after`. Endpoints marked with `venue` accept it repeated (`venue=HumidiFi&venue=SolFi`) to limit the answer to those venues; without it, every venue is included.
 
 ### Depth
