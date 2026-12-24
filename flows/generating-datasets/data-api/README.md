@@ -2,6 +2,41 @@
 
 The Data API serves the [prebuilt](../prebuilt-datasets.md) and [custom](../custom-datasets.md) datasets over HTTP, filtered and paged on the server. It also serves views derived from them, such as depth bars, swap counts, and aggregator fidelity histograms.
 
+### Endpoints
+
+<table data-view="cards"><thead><tr><th></th><th></th><th data-hidden data-card-target data-type="content-ref"></th></tr></thead><tbody><tr><td><strong>Spot Markets</strong></td><td>Estimated fills, hops, depth, depth bars, swap counts and aggregator fidelity.</td><td><a href="spot-markets.md">spot-markets.md</a></td></tr><tr><td><strong>Prediction Markets</strong></td><td>Kalshi markets, trades, book updates, RFQs and depth; World markets, orders and depth.</td><td><a href="prediction-markets.md">prediction-markets.md</a></td></tr></tbody></table>
+
+### Discovery
+
+Three endpoints describe what can be queried. They take no window and answer in a single page of rows. `/v1/markets` and `/v1/venues` cover spot markets; for Kalshi tickers, use [`/v1/predict/markets`](prediction-markets.md#kalshi).
+
+| Endpoint           | Returns                                                                                                                                                                                                     |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/markets`  | Each market's `id` (e.g. `SOL-USDC`), its `base` and `quote` tokens (`symbol`, `mint`, `decimals`), and the USD sizes of its onchain (`depth_sizes_usd`) and aggregator (`router_sizes_usd`) depth ladders. |
+| `GET /v1/venues`   | Each venue's `label` and `program` address.                                                                                                                                                                 |
+| `GET /v1/coverage` | The slot ranges (for Kalshi, dates) each endpoint holds, per market and venue.                                                                                                                                                  |
+
+<details>
+
+<summary>Coverage</summary>
+
+All parameters are optional: `resource` (an endpoint path without `/v1/`, e.g. `depth/bars`), `market` (a market or prediction market underlying), `start_date` and `end_date` (`YYYY-MM-DD`). Each row is one contiguous slot range; a gap splits a range into two rows. Kalshi rows are different: see [Kalshi coverage](prediction-markets.md#whats-available) and use only their dates.
+
+| Field                    | Note                                                                  |
+| ------------------------ | --------------------------------------------------------------------- |
+| resource                 | e.g. `estimated-fills`                                                |
+| market                   | null for a resource that holds every market                           |
+| venue                    | null when the resource isn't split by venue                           |
+| version                  | dataset version                                                       |
+| inputs                   | for derived resources, the datasets (and versions) they're built from |
+| start\_slot / end\_slot  | inclusive                                                             |
+| start / end              | block times of `start_slot` and `end_slot`, null when unknown         |
+| first\_date / last\_date | UTC dates the range spans                                             |
+
+</details>
+
+**Using an AI assistant?** Use the menu at the top of a page to copy it as Markdown or open it in ChatGPT or Claude, then say what data you want.
+
 ### Access
 
 Every request is a `GET` authenticated with the same API key as the simulator, sent in the `X-API-Key` header.
@@ -24,7 +59,10 @@ BASE_URL = "https://api.termina.technology/v1"
 
 
 def rows(page):
-    """Flatten a columnar page into one dict per row."""
+    """Turn a page into one dict per row."""
+    if "rows" in page:
+        yield from page["rows"]
+        return
     for series in page["series"]:
         keys = {k: v for k, v in series.items() if not isinstance(v, list)}
         columns = {k: v for k, v in series.items() if isinstance(v, list)}
@@ -56,42 +94,13 @@ print(fills.head())
 
 </details>
 
-### Discovery
-
-Three endpoints describe what can be queried. They take no window and answer in a single page of rows.
-
-| Endpoint           | Returns                                                                                                                                                                                                     |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /v1/markets`  | Each market's `id` (e.g. `SOL-USDC`), its `base` and `quote` tokens (`symbol`, `mint`, `decimals`), and the USD sizes of its onchain (`depth_sizes_usd`) and aggregator (`router_sizes_usd`) depth ladders. |
-| `GET /v1/venues`   | Each venue's `label` and `program` address.                                                                                                                                                                 |
-| `GET /v1/coverage` | The slot ranges each endpoint holds, per market and venue.                                                                                                                                                  |
-
-<details>
-
-<summary>Coverage</summary>
-
-All parameters are optional: `resource` (an endpoint path without `/v1/`, e.g. `depth/bars`), `market` (a market or prediction market underlying), `start_date` and `end_date` (`YYYY-MM-DD`). Each row is one contiguous slot range; a gap splits a range into two rows.
-
-| Field                    | Note                                                                  |
-| ------------------------ | --------------------------------------------------------------------- |
-| resource                 | e.g. `estimated-fills`                                                |
-| market                   | null for a resource that holds every market                           |
-| venue                    | null when the resource isn't split by venue                           |
-| version                  | dataset version                                                       |
-| inputs                   | for derived resources, the datasets (and versions) they're built from |
-| start\_slot / end\_slot  | inclusive                                                             |
-| start / end              | block times of `start_slot` and `end_slot`, null when unknown         |
-| first\_date / last\_date | UTC dates the range spans                                             |
-
-</details>
-
 ### Conventions
 
 <details>
 
 <summary>Windows</summary>
 
-Every data endpoint takes a window, either `start` and `end` (RFC 3339 in whole seconds, e.g. `2026-12-01T00:00:00Z`; `end` is exclusive) or `start_slot` and `end_slot` (both inclusive), but not both. `/v1/depth/bars`, `/v1/swaps/counts`, `/v1/predict/markets` and `/v1/predict/depth/bars` accept only a time window.
+Every data endpoint takes a window, either `start` and `end` (RFC 3339 in whole seconds, e.g. `2026-12-01T00:00:00Z`; `end` is exclusive) or `start_slot` and `end_slot` (both inclusive), but not both. `/v1/depth/bars`, `/v1/swaps/counts`, `/v1/predict/markets`, `/v1/predict/combos`, `/v1/predict/trades`, `/v1/predict/books`, `/v1/predict/rfqs`, `/v1/predict/depth` and `/v1/predict/depth/bars` accept only a time window.
 
 `scope=shared` (the default) reads the prebuilt datasets; `scope=own` reads [custom datasets](../custom-datasets.md) generated with the same API key.
 
@@ -131,7 +140,7 @@ To keep responses small, data endpoints answer in a columnar form. `query` holds
 }
 ```
 
-The discovery endpoints and `/v1/predict/markets` answer in rows instead: `{"rows": [...], "next": ..., "missing": [...]}`.
+The discovery endpoints, `/v1/predict/markets`, `/v1/predict/combos` and `/v1/predict/rfqs` answer in rows instead: `{"rows": [...], "next": ..., "missing": [...]}`.
 
 </details>
 
@@ -144,6 +153,7 @@ The discovery endpoints and `/v1/predict/markets` answer in rows instead: `{"row
 * **USD sizes** are whole dollars. A `size_usd` filter snaps to the nearest size in the market's ladder from `/v1/markets`.
 * **Times** are RFC 3339 strings in rows and integer Unix seconds in columnar pages (milliseconds on `/v1/estimated-fills/hops`).
 * **Sides** are from the taker's view of the base token: `buy` spends the quote token, `sell` spends the base token.
+* **Kalshi data** uses its own price, time and side formats: see [Kalshi basics](prediction-markets.md#kalshi-basics).
 
 </details>
 
@@ -167,7 +177,3 @@ Responses are gzip- or zstd-compressed when the request's `Accept-Encoding` allo
 429 and 503 responses may include a `Retry-After` header in seconds. A 403 for the monthly limit includes one set to the start of the next month.
 
 </details>
-
-### Endpoints
-
-<table data-view="cards"><thead><tr><th></th><th></th><th data-hidden data-card-target data-type="content-ref"></th></tr></thead><tbody><tr><td><strong>Spot Markets</strong></td><td>Estimated fills, hops, depth, depth bars, swap counts and aggregator fidelity.</td><td><a href="spot-markets.md">spot-markets.md</a></td></tr><tr><td><strong>Prediction Markets</strong></td><td>Markets, orders and maker depth for prediction markets.</td><td><a href="prediction-markets.md">prediction-markets.md</a></td></tr></tbody></table>
