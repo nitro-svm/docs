@@ -4,22 +4,23 @@ Kalshi and World prediction market data over HTTP. World markets trade onchain o
 
 ## What data is available
 
-| Data         | What it shows                                                             | Sources       | Endpoint                 |
-| ------------ | ------------------------------------------------------------------------- | ------------- | ------------------------ |
-| Markets      | the markets and results (Kalshi also has status)                          | Kalshi, World | `/v1/predict/markets`    |
-| Combos       | combos (parlays) and the markets inside them                              | Kalshi        | `/v1/predict/combos`     |
-| Trades       | price, size, side and time of each trade                                  | Kalshi        | `/v1/predict/trades`     |
-| Book updates | order book changes, not full snapshots                                    | Kalshi        | `/v1/predict/books`      |
-| RFQs         | requests for quotes being created and deleted, not the quotes             | Kalshi        | `/v1/predict/rfqs`       |
-| Orders       | onchain orders, with each maker's quote                                   | World         | `/v1/predict/orders`     |
-| Depth        | average price for trading a given amount                                  | Kalshi, World | `/v1/predict/depth`      |
-| Depth bars   | depth by time interval                                                    | Kalshi, World | `/v1/predict/depth/bars` |
+| Data         | What it shows                                                   | Sources       | Endpoint                  |
+| ------------ | --------------------------------------------------------------- | ------------- | ------------------------- |
+| Markets      | the markets and results (Kalshi also has status)                | Kalshi, World | `/v1/predict/markets`     |
+| Combos       | combos (parlays) and the markets inside them                    | Kalshi        | `/v1/predict/combos`      |
+| Trades       | price, size, side and time of each trade                        | Kalshi        | `/v1/predict/trades`      |
+| Book updates | order book changes, not full snapshots                          | Kalshi        | `/v1/predict/books`       |
+| RFQs         | requests for quotes being created and deleted, not the quotes   | Kalshi        | `/v1/predict/rfqs`        |
+| Combo fills  | each combo trade, with its legs and the RFQ it likely came from | Kalshi        | `/v1/predict/combo-fills` |
+| Orders       | onchain orders, with each maker's quote                         | World         | `/v1/predict/orders`      |
+| Depth        | average price for trading a given amount                        | Kalshi, World | `/v1/predict/depth`       |
+| Depth bars   | depth by time interval                                          | Kalshi, World | `/v1/predict/depth/bars`  |
 
 ## How much data there is <a href="#whats-available" id="whats-available"></a>
 
-See the current dates for each Kalshi and World dataset at [dashboard.termina.technology/availability](https://dashboard.termina.technology/availability). You can also query them.
+See the current dates for each Kalshi and World dataset at [dashboard.termina.technology/availability](https://dashboard.termina.technology/availability). Combo fills are not on that page yet. You can also query the dates, including for combo fills.
 
-For Kalshi, `/v1/coverage?resource=predict/trades` (or `predict/books`, `predict/rfqs`, `predict/combos`, `predict/depth`, `predict/depth/bars`) shows which dates have data.
+For Kalshi, `/v1/coverage?resource=predict/trades` (or `predict/books`, `predict/rfqs`, `predict/combos`, `predict/combo-fills`, `predict/depth`, `predict/depth/bars`) shows which dates have data.
 
 * Keep the rows with `venue` equal to `kalshi` and read `first_date` and `last_date`. Ignore their other range fields.
 * For trades, book updates, depth and depth bars there is one row per family, and the family is in the `market` field.
@@ -33,7 +34,8 @@ For World, `/v1/coverage?resource=predict/markets` lists the underlyings that ar
 * **Book updates are changes only.** A full book can't be rebuilt from them, so use Depth for prices.
 * **Kalshi depth is calculated from the full order book, without fees.** New rows appear only when the book changes. If a `standard` market's book empties completely, older rows can show orders that are gone.
 * **Kalshi market `status` may lag.** It is not live.
-* **`missing` is always empty** on Kalshi's combos, trades, books, RFQ, depth and depth bars endpoints, and on World depth bars. An empty result does not prove that nothing happened.
+* **The RFQ on a combo fill is inferred** from timing and size. It is not a link that Kalshi provides.
+* **`missing` is always empty** on Kalshi's combos, combo fills, trades, books, RFQ, depth and depth bars endpoints, and on World depth bars. An empty result does not prove that nothing happened.
 
 ## Get the data
 
@@ -122,9 +124,9 @@ A Kalshi market is a yes-or-no question about an event. A YES contract pays $1 i
 * **Windows are times only:** `start` (inclusive) and `end` (exclusive), both required, in RFC 3339 whole seconds. Slot windows are refused.
 * **`limit` and `after`** page results as described in [Conventions](README.md#conventions).
 * **Prices, sizes and dollar amounts are decimal strings** (e.g. `"0.36"`). Convert them before doing math.
-* **Timestamps differ by endpoint:** `event_time_ns` is Unix nanoseconds (trades, book updates, RFQs, depth), `created_ms` is milliseconds (combos), and `open` / `close` (markets) and `time` (depth bars) are seconds.
-* **Sides are on the YES scale:** trades use `yes_side` (`buy` or `sell`), and book updates use `side` (`bid` or `ask`). Depth is different: each row is for one `token` (`yes` or `no`) and `side` (`buy` or `sell`), priced in that token.
-* If a query fails with status 400 or 504, add `print(resp.text)` before `resp.raise_for_status()` in `fetch` to see the error code. For `over_cap`, query fewer days and, on markets, trades, book updates, depth and depth bars, pass `family`. A window shorter than a day doesn't help, because the limit counts whole UTC days. For `timeout`, ask for a shorter window. Depth bars can also return `over_cap` when a fixed `step` makes too many bars: use `step=auto`, a wider `step` or a shorter window, or pass `family`, `token`, `side` and `rung` (passing `market` does not help with this limit).
+* **Timestamps differ by endpoint:** `event_time_ns` is Unix nanoseconds (trades, book updates, RFQs, combo fills, depth), `created_ms` is milliseconds (combos), and `open` / `close` (markets) and `time` (depth bars) are seconds.
+* **Sides are on the YES scale:** trades use `yes_side` (`buy` or `sell`), and book updates use `side` (`bid` or `ask`). Depth is different: each row is for one `token` (`yes` or `no`) and `side` (`buy` or `sell`), priced in that token. Combo fills has no `yes_side` or `yes_price`: `exec_price` is the price of `taker_token`, so for `no` the YES price is `1 - exec_price`.
+* If a query fails with status 400 or 504, add `print(resp.text)` before `resp.raise_for_status()` in `fetch` to see the error code. For `over_cap`, query fewer days and, on markets, trades, book updates, depth and depth bars, pass `family`. A window shorter than a day doesn't help, because the limit counts whole UTC days. For combo fills, a shorter window does help. For `timeout`, ask for a shorter window. Depth bars can also return `over_cap` when a fixed `step` makes too many bars: use `step=auto`, a wider `step` or a shorter window, or pass `family`, `token`, `side` and `rung` (passing `market` does not help with this limit).
 
 ### Fields <a href="#fields" id="fields"></a>
 
@@ -321,6 +323,59 @@ A **request for quote** (RFQ) is a trader asking others to price a given size. T
 | rest\_remainder          | as Kalshi sends it; may be null                                   |
 | requester\_id            | Kalshi's creator ID as sent; may be null or empty                 |
 | taker\_token, taker\_side | always null: an RFQ doesn't say which way the trader wants to go |
+
+</details>
+
+<details>
+
+<summary>Combo Fills</summary>
+
+`GET /v1/predict/combo-fills`, filtered by `market`, `requester_id` and `rfq_match`
+
+One row per trade of a combo, with the combo's legs and, where one can be picked, the RFQ it likely came from. This endpoint answers in rows rather than series. Rows are ordered by `market` and then time, so they are not in time order across combos. There is no `family` parameter.
+
+Combo fills are built after the trades they come from, so the most recent hours can have none yet, even when Trades already has them. `missing` does not show this.
+
+Trades of one combo with the same `event_time_ns` are treated as one **execution**. An RFQ is a candidate for it if it has the same ticker and was deleted from 5 ms before to 50 ms after the trade. `rfq_match` says what was found:
+
+* `unique`: one candidate. Its size is not checked.
+* `by_size`: several candidates, and only one fits the execution's size.
+* `ambiguous`: several candidates fit the size, so none is picked.
+* `no_size_fit`: several candidates, none of which fits the size.
+* `none`: no candidate.
+
+New values may be added.
+
+An RFQ sized in contracts or in dollars fits when it is close to the execution's size or notional. The fields from `rfq_id` to `rest_remainder` are filled only for `unique` and `by_size`, except that `requester_id` can also be set on `ambiguous` rows, when all the fitting RFQs share one. One RFQ can be matched to more than one execution, so don't add up `requested_size` or `target_cost` across rows.
+
+| Field                     | Note                                                                  |
+| ------------------------- | --------------------------------------------------------------------- |
+| venue                     | `kalshi`                                                              |
+| market                    | the combo's ticker                                                    |
+| trade\_id                 | Kalshi's trade ID                                                     |
+| event\_time\_ns           | trade time                                                            |
+| ingest\_seq, row          | ordering numbers, only useful to break ties                           |
+| taker\_token              | `yes` or `no`, the contract the taker bought                          |
+| taker\_side               | always `buy`                                                          |
+| exec\_price               | price paid for `taker_token`                                          |
+| size                      | contracts, may be fractional                                          |
+| notional                  | dollars: `exec_price` × `size`                                          |
+| execution\_size           | contracts in the whole execution, repeated on each of its rows, so don't add it up across rows |
+| leg\_count                | number of legs; 0 when the legs aren't known                          |
+| is\_same\_event\_parlay    | true when at least two legs belong to the same event; false when the legs aren't known |
+| legs                      | one entry per leg: `market_id` (the leg's ticker), `event_id` (may be null), `side` (`yes` or `no`), and `token_id` and `push_payout_yes` (always null). Taken from the combo's recent RFQs, so empty when there are none: try `/v1/predict/combos?combo_market=<market>`, with a window that includes the combo's creation |
+| rfq\_match                | see above                                                             |
+| candidate\_rfqs           | number of candidate RFQs, before the size check                       |
+| rfq\_id                   | Kalshi's RFQ ID; may be null                                          |
+| requester\_id             | Kalshi's creator ID for the RFQ; may be null or empty. For a hidden requester it is the revealed ID or null, so it can differ from the RFQs endpoint                          |
+| requester\_hidden         | true when the requester's ID was hidden and never revealed; null when no RFQ is picked |
+| rfq\_created\_ns          | when the RFQ was created, Unix nanoseconds; may be null, for example when it was created hours before the trade               |
+| time\_to\_fill\_ms         | milliseconds from RFQ creation to the trade; null when `rfq_created_ns` is |
+| sizing\_mode              | `contracts` or `target_cost`; may be null                             |
+| requested\_size           | contracts; null unless `sizing_mode` is `contracts`                   |
+| target\_cost              | dollars; null unless `sizing_mode` is `target_cost`                   |
+| rest\_remainder           | as Kalshi sends it; may be null                                       |
+| tx\_ref, venue\_marks\_rfq, requester\_side | always null                                      |
 
 </details>
 
