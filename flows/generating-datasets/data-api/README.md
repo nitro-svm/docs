@@ -4,7 +4,7 @@ The Data API serves the [prebuilt](../prebuilt-datasets.md) and [custom](../cust
 
 ### Endpoints
 
-<table data-view="cards"><thead><tr><th></th><th></th><th data-hidden data-card-target data-type="content-ref"></th></tr></thead><tbody><tr><td><strong>Spot Markets</strong></td><td>Estimated fills, hops, depth, depth bars, swap counts and aggregator fidelity.</td><td><a href="spot-markets.md">spot-markets.md</a></td></tr><tr><td><strong>Prediction Markets</strong></td><td>Kalshi markets, trades, book updates, RFQs, combo fills and depth; World markets, orders and depth.</td><td><a href="prediction-markets.md">prediction-markets.md</a></td></tr></tbody></table>
+<table data-view="cards"><thead><tr><th></th><th></th><th data-hidden data-card-target data-type="content-ref"></th></tr></thead><tbody><tr><td><strong>Spot Markets</strong></td><td>Solana estimated fills, hops, depth, depth bars, swap counts and aggregator fidelity.</td><td><a href="spot-markets.md">spot-markets.md</a></td></tr><tr><td><strong>Exchange Data (Spot &amp; Perps)</strong></td><td>Normalized spot (<code>/v1/spot/*</code>) and perpetuals (<code>/v2/perps/*</code>) trades, books, depth, candles, funding and liquidations.</td><td><a href="exchange-data.md">exchange-data.md</a></td></tr><tr><td><strong>Prediction Markets</strong></td><td>Kalshi markets, trades, book updates, RFQs, combo fills and depth; World markets, orders and depth.</td><td><a href="prediction-markets.md">prediction-markets.md</a></td></tr></tbody></table>
 
 ### Discovery
 

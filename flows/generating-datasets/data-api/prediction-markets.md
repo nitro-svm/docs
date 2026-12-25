@@ -86,7 +86,7 @@ def fetch(path, params):
 
 # A Bitcoin price market, over five minutes. Swap in your own ticker and window.
 query = {
-    "venue": "kalshi",
+    "source": "kalshi",
     "market": "KXBTC-26DEC2305-B47150",
     "start": "2026-12-23T09:00:00Z",
     "end": "2026-12-23T09:05:00Z",
@@ -120,7 +120,7 @@ A Kalshi market is a yes-or-no question about an event. A YES contract pays $1 i
 
 ### Kalshi basics <a href="#kalshi-basics" id="kalshi-basics"></a>
 
-* **Always pass `venue=kalshi`.**
+* **Always pass `source=kalshi`.**
 * **Windows are times only:** `start` (inclusive) and `end` (exclusive), both required, in RFC 3339 whole seconds. Slot windows are refused.
 * **`limit` and `after`** page results as described in [Conventions](README.md#conventions).
 * **Prices, sizes and dollar amounts are decimal strings** (e.g. `"0.36"`). Convert them before doing math.
@@ -134,7 +134,7 @@ A Kalshi market is a yes-or-no question about an event. A YES contract pays $1 i
 
 <summary>Markets</summary>
 
-`GET /v1/predict/markets`, filtered by `venue` and `family`
+`GET /v1/predict/markets`, filtered by `source` and `family`
 
 Standard and cover markets that were open during the window, ordered by `open` then `market`. This endpoint answers in rows rather than series. For combos, use Combos below.
 
@@ -144,7 +144,7 @@ Don't pass `underlying`; it does not apply to Kalshi.
 
 | Field                             | Note                                                                            |
 | --------------------------------- | ------------------------------------------------------------------------------- |
-| venue                             | `kalshi`                                                                        |
+| source                            | `kalshi`                                                                        |
 | family                            | `standard` or `cover`                                                           |
 | market                            | Kalshi market ticker                                                            |
 | series\_id                        | Kalshi series ticker                                                            |
@@ -170,7 +170,7 @@ Rows are ordered by `leg_market`, `combo_market`, `leg_index`, so group by `comb
 
 | Field                      | Note                                                  |
 | -------------------------- | ----------------------------------------------------- |
-| venue                      | `kalshi`                                              |
+| source                     | `kalshi`                                              |
 | combo\_market              | the combo's ticker                                    |
 | collection\_id             | Kalshi's combo collection ticker; may be null         |
 | leg\_index, leg\_count     | position of the leg (from 0), and number of legs      |
@@ -189,11 +189,11 @@ Rows are ordered by `leg_market`, `combo_market`, `leg_index`, so group by `comb
 
 `GET /v1/predict/trades`, filtered by `family` and `market`
 
-Kalshi's trades, one series per venue, family and market. The **taker** is the trader whose order filled against one already resting in the book. On Kalshi the taker always buys either the YES or the NO contract. Buying NO is the same as selling YES, so use `yes_side` and `yes_price` to read everything on one YES scale.
+Kalshi's trades, one series per source, family and market. The **taker** is the trader whose order filled against one already resting in the book. On Kalshi the taker always buys either the YES or the NO contract. Buying NO is the same as selling YES, so use `yes_side` and `yes_price` to read everything on one YES scale.
 
 | Field                  | Note                                                                |
 | ---------------------- | ------------------------------------------------------------------- |
-| venue, family, market  | series key                                                          |
+| source, family, market | series key                                                          |
 | event\_time\_ns        | trade time                                                          |
 | trade\_id              | Kalshi's trade ID                                                   |
 | taker\_token           | `yes` or `no`, the contract the taker bought                        |
@@ -216,15 +216,15 @@ Kalshi's trades, one series per venue, family and market. The **taker** is the t
 
 `GET /v1/predict/books`, filtered by `family` and `market`
 
-**Changes** to each market's order book, one series per venue, family and market. It does not return book snapshots. Price levels that haven't changed since the last reset (or since `start`) are missing, so you can't rebuild the full book, and a best bid, best ask or depth computed from these rows may be wrong. For the price of trading a given dollar amount, use Depth below. Not every market with trades has book updates.
+**Changes** to each market's order book, one series per source, family and market. It does not return book snapshots. Price levels that haven't changed since the last reset (or since `start`) are missing, so you can't rebuild the full book, and a best bid, best ask or depth computed from these rows may be wrong. For the price of trading a given dollar amount, use Depth below. Not every market with trades has book updates.
 
 Both sides are priced on the YES scale: a `bid` is an order to buy YES, and an `ask` is an order to buy NO, already shown at its YES price. Don't convert it again.
 
 Apply rows in the order returned. Right around a reset, the order can be slightly off. For a `level` row, set that side and price to `size`, and remove the level when `size` is `"0"`. On any other `event_kind`, discard the levels you hold.
 
-| Field                 | Note                                                                    |
-| --------------------- | ----------------------------------------------------------------------- |
-| venue, family, market | series key                                                              |
+| Field                  | Note                                                                    |
+| ---------------------- | ----------------------------------------------------------------------- |
+| source, family, market | series key                                                              |
 | event\_time\_ns       | time of the change                                                      |
 | event\_kind           | `level`: one price level changed. `snapshot_clear`: the book was replaced. `determined_clear`: the book was emptied. `gap_start`: the book is unknown from here until the next `snapshot_clear` |
 | side                  | `bid` or `ask`; null unless `level`                                     |
@@ -240,7 +240,7 @@ Apply rows in the order returned. Right around a reset, the order can be slightl
 
 <summary>Depth</summary>
 
-`GET /v1/predict/depth`, filtered by `venue`, `family`, `market`, `liquidity_source`, `token`, `side` and `rung`
+`GET /v1/predict/depth`, filtered by `source`, `family`, `market`, `liquidity_source`, `token`, `side` and `rung`
 
 What you would get, and at what average price, if you traded a given dollar amount against the resting orders. It is worked out from the full order book, best price first, without fees. It does not list individual price levels.
 
@@ -257,11 +257,11 @@ else:
 
 **Rows are not written every second.** New rows appear only when the book has changed, at most once a second per market. For the depth at a given moment, take the latest rows at or before it, and start your window early enough to include them. If a `standard` market's book empties completely, no new rows are written, so older rows can show orders that are gone.
 
-One series per venue, family, market, liquidity source, token, side and rung. Rows are ordered by series and then time, so a series can continue on the next page. Depth covers `standard` and `combo` markets that have book updates, so not every market with trades has depth.
+One series per source, family, market, liquidity source, token, side and rung. Rows are ordered by series and then time, so a series can continue on the next page. Depth covers `standard` and `combo` markets that have book updates, so not every market with trades has depth.
 
 | Field                                     | Note                                                                 |
 | ----------------------------------------- | -------------------------------------------------------------------- |
-| venue, family, market, liquidity\_source, token, side, rung | series key; `liquidity_source` is `clob` (the order book) |
+| source, family, market, liquidity\_source, token, side, rung | series key; `liquidity_source` is `clob` (the order book) |
 | event\_time\_ns                           | a whole second; may not line up exactly with book update times       |
 | fill\_status                              | `full`, `partial` (the book ran out), `empty` (nothing to trade against) or `error` |
 | requested\_in                             | the rung's amount in dollars, on both buys and sells                 |
@@ -284,7 +284,7 @@ Depth aggregated into time buckets, with the same series as Depth. `step` and `m
 
 | Field                  | Note                                                                |
 | ---------------------- | ------------------------------------------------------------------- |
-| venue, family, market, liquidity\_source, token, side, rung | series key                  |
+| source, family, market, liquidity\_source, token, side, rung | series key                  |
 | time                   | start of the bucket                                                 |
 | step                   | bucket width, such as `5m`; useful with `step=auto`                 |
 | samples                | depth rows in the bucket (not seconds)                              |
@@ -310,7 +310,7 @@ A **request for quote** (RFQ) is a trader asking others to price a given size. T
 
 | Field                    | Note                                                              |
 | ------------------------ | ----------------------------------------------------------------- |
-| venue                    | `kalshi`                                                          |
+| source                   | `kalshi`                                                          |
 | rfq\_id                  | Kalshi's RFQ ID, shared by the created and deleted rows           |
 | batch\_id                | Kalshi's RFQ batch ID; null when the RFQ is not part of a batch   |
 | market                   | RFQ's ticker; may be null                                         |
@@ -350,7 +350,7 @@ An RFQ sized in contracts or in dollars fits when it is close to the execution's
 
 | Field                     | Note                                                                  |
 | ------------------------- | --------------------------------------------------------------------- |
-| venue                     | `kalshi`                                                              |
+| source                    | `kalshi`                                                              |
 | market                    | the combo's ticker                                                    |
 | trade\_id                 | Kalshi's trade ID                                                     |
 | event\_time\_ns           | trade time                                                            |
@@ -381,7 +381,7 @@ An RFQ sized in contracts or in dollars fits when it is close to the execution's
 
 ## World
 
-World markets trade onchain on Solana. World's markets and orders endpoints are keyed by `underlying` (e.g. `BTC-5m`); `/v1/coverage?resource=predict/markets` lists the underlyings that are available. Both require `underlying` and a [time window](README.md#conventions), and accept `limit` and `after`. Depth is different: it takes `venue=world` instead of `underlying`.
+World markets trade onchain on Solana. World's markets and orders endpoints are keyed by `underlying` (e.g. `BTC-5m`); `/v1/coverage?resource=predict/markets` lists the underlyings that are available. Both require `underlying` and a [time window](README.md#conventions), and accept `limit` and `after`. Depth is different: it takes `source=world` instead of `underlying`.
 
 The orders endpoint can be narrowed further with `market` (a market address from `/v1/predict/markets`) and `maker`, which can be repeated to select several makers.
 
@@ -442,15 +442,15 @@ Every order on the underlying, with which makers quoted and filled it. `maker` k
 
 <summary>Depth</summary>
 
-`GET /v1/predict/depth?venue=world`, filtered by `market`, `liquidity_source`, `token`, `side` and `rung`, with a time window
+`GET /v1/predict/depth?source=world`, filtered by `market`, `liquidity_source`, `token`, `side` and `rung`, with a time window
 
-Each maker's quote at each rung of its ladder. Amounts and prices, here and in World depth bars, are decimal strings (e.g. `"0.36"`). You must pass `venue=world`, and it can't be combined with another venue: a request without `venue` leaves World out. `underlying` and `maker` are not accepted. To pick markets, take `market` addresses from `/v1/predict/markets`; to pick a maker, pass its address as `liquidity_source`.
+Each maker's quote at each rung of its ladder. Amounts and prices, here and in World depth bars, are decimal strings (e.g. `"0.36"`). You must pass `source=world`, and it can't be combined with another source: a request without `source` leaves World out. `underlying` and `maker` are not accepted. To pick markets, take `market` addresses from `/v1/predict/markets`; to pick a maker, pass its address as `liquidity_source`.
 
 One series per market, maker, token, side and rung.
 
 | Field                                     | Note                                                                 |
 | ----------------------------------------- | -------------------------------------------------------------------- |
-| venue, family, market, liquidity\_source, token, side, rung | series key; `venue` is `world`, `family` is `standard`, `liquidity_source` is the maker's address |
+| source, family, market, liquidity\_source, token, side, rung | series key; `source` is `world`, `family` is `standard`, `liquidity_source` is the maker's address |
 | event\_time\_ns                           | time of the block, in Unix nanoseconds                               |
 | venue\_seq                                | position onchain: slot × 1,048,576 + transaction index               |
 | trigger                                   | `event`: quoted after the maker's accounts for the market changed    |
@@ -469,7 +469,7 @@ One series per market, maker, token, side and rung.
 
 <summary>Depth Bars</summary>
 
-`GET /v1/predict/depth/bars?venue=world`, with the same filters as World depth, and optional `step` and `max_points`
+`GET /v1/predict/depth/bars?source=world`, with the same filters as World depth, and optional `step` and `max_points`
 
 World depth aggregated into time buckets, with the same series and the same bar fields as in Depth Bars under [Kalshi's Fields](#fields). The narrowest `step` is `1m`. `requested_in` is in outcome tokens on a sell, and there are no partial fills. Bars are built after the depth they come from, so a recent window can have none yet. `missing` is always empty here, so an empty result does not prove that nothing happened.
 
