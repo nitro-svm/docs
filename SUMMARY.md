@@ -19,6 +19,7 @@
   * [Custom Datasets](flows/generating-datasets/custom-datasets.md)
   * [Data API](flows/generating-datasets/data-api/README.md)
     * [Spot Markets](flows/generating-datasets/data-api/spot-markets.md)
+    * [Exchange Data (Spot & Perps)](flows/generating-datasets/data-api/exchange-data.md)
     * [Prediction Markets](flows/generating-datasets/data-api/prediction-markets.md)
 
 ## Socials
